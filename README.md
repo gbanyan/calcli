@@ -46,6 +46,34 @@ calcli show --id <eventID>
 calcli delete --id <eventID>
 ```
 
+### Date calculator
+
+Built-in date calculation to avoid LLM arithmetic errors with relative dates.
+
+```bash
+# Today's date and weekday
+calcli date --today
+
+# Next Thursday
+calcli date --next thu
+
+# Thursday after next (skip 1 week)
+calcli date --next thu --skip 1
+
+# 14 days from today
+calcli date --offset 14
+
+# 3 days ago
+calcli date --offset -3
+
+# Next Monday from a specific date
+calcli date --next mon --from 2026-04-01
+```
+
+Weekday values: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`
+
+Output includes `date`, `weekday`, `weekday_zh` (e.g., 週四), and offset info.
+
 ### Date formats
 
 - `yyyy-MM-dd HH:mm` — e.g., `2026-03-20 09:00`
