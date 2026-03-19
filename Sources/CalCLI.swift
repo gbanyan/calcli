@@ -13,6 +13,7 @@ struct CalCLI: ParsableCommand {
             AddEvent.self,
             ShowEvent.self,
             DeleteEvent.self,
+            DateCalc.self,
         ]
     )
 }
@@ -263,6 +264,90 @@ struct DeleteEvent: ParsableCommand {
             printJSON(["status": "deleted", "id": id])
         } catch {
             throw CalCLIError.deleteFailed(error.localizedDescription)
+        }
+    }
+}
+
+// MARK: - Date Calculator
+
+struct DateCalc: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "date",
+        abstract: "Calculate dates (today, weekday lookup, offsets). Use this instead of mental date math."
+    )
+
+    @Flag(name: .long, help: "Show today's date and weekday")
+    var today: Bool = false
+
+    @Option(name: .long, help: "Find next occurrence of a weekday: mon/tue/wed/thu/fri/sat/sun")
+    var next: String?
+
+    @Option(name: .long, help: "Skip N weeks ahead (use with --next, default 0 = this coming weekday)")
+    var skip: Int = 0
+
+    @Option(name: .long, help: "Offset N days from today (positive = future, negative = past)")
+    var offset: Int?
+
+    @Option(name: .long, help: "Base date to calculate from instead of today (yyyy-MM-dd)")
+    var from: String?
+
+    func run() throws {
+        let cal = Calendar(identifier: .gregorian)
+        let base: Date
+        if let fromStr = from {
+            guard let d = dateOnlyFormatter.date(from: fromStr) else {
+                throw CalCLIError.invalidDate(fromStr)
+            }
+            base = d
+        } else {
+            base = Date()
+        }
+
+        let weekdayNames = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+        let weekdayChinese = ["日", "一", "二", "三", "四", "五", "六"]
+
+        if let dayName = next {
+            guard let targetIdx = weekdayNames.firstIndex(of: dayName.lowercased().prefix(3).description) else {
+                printJSON(["error": "Invalid weekday: \(dayName). Use: mon, tue, wed, thu, fri, sat, sun"])
+                return
+            }
+            // Calendar weekday: 1=Sun, 2=Mon, ...
+            let targetWeekday = targetIdx + 1
+            let currentWeekday = cal.component(.weekday, from: base)
+
+            var daysAhead = targetWeekday - currentWeekday
+            if daysAhead <= 0 { daysAhead += 7 }
+            daysAhead += skip * 7
+
+            let result = cal.date(byAdding: .day, value: daysAhead, to: base)!
+            let resultWeekday = cal.component(.weekday, from: result)
+
+            printJSON([
+                "date": dateOnlyFormatter.string(from: result),
+                "weekday": weekdayNames[resultWeekday - 1],
+                "weekday_zh": "週\(weekdayChinese[resultWeekday - 1])",
+                "days_from_today": daysAhead,
+            ] as [String: Any])
+
+        } else if let off = offset {
+            let result = cal.date(byAdding: .day, value: off, to: base)!
+            let resultWeekday = cal.component(.weekday, from: result)
+
+            printJSON([
+                "date": dateOnlyFormatter.string(from: result),
+                "weekday": weekdayNames[resultWeekday - 1],
+                "weekday_zh": "週\(weekdayChinese[resultWeekday - 1])",
+                "offset_days": off,
+            ] as [String: Any])
+
+        } else {
+            // Default: show today
+            let currentWeekday = cal.component(.weekday, from: base)
+            printJSON([
+                "date": dateOnlyFormatter.string(from: base),
+                "weekday": weekdayNames[currentWeekday - 1],
+                "weekday_zh": "週\(weekdayChinese[currentWeekday - 1])",
+            ])
         }
     }
 }
